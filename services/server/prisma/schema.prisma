@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  CARE
+}
+
+enum OrderStatus {
+  OPEN
+  CLOSED
+  DELIVERED
+}
+
+enum PaymentStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum RenewalStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ExpenseSource {
+  SMS
+  MANUAL
+}
+
+enum ReportType {
+  OPEN_ORDERS
+  CLOSED_ORDERS
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  role      UserRole
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String?
+  phone     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
+  payments  Payment[]
+  renewals  PlanRenewal[]
+  messages  WhatsappMessage[]
+}
+
+model Order {
+  id           String       @id @default(cuid())
+  customer     Customer     @relation(fields: [customerId], references: [id])
+  customerId   String
+  items        Json
+  totalAmount  Int
+  status       OrderStatus  @default(OPEN)
+  assignedTo   String?
+  eta          DateTime?
+  notes        String?
+  closedAt     DateTime?
+  deliveredAt  DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  payments     Payment[]
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  order       Order?        @relation(fields: [orderId], references: [id])
+  orderId     String?
+  customer    Customer?     @relation(fields: [customerId], references: [id])
+  customerId  String?
+  reference   String        @unique
+  amount      Int
+  status      PaymentStatus @default(PENDING)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model PlanRenewal {
+  id          String        @id @default(cuid())
+  customer    Customer      @relation(fields: [customerId], references: [id])
+  customerId  String
+  plan        String
+  period      String?
+  status      RenewalStatus @default(PENDING)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model Expense {
+  id        String        @id @default(cuid())
+  source    ExpenseSource
+  amount    Int
+  merchant  String?
+  when      DateTime
+  rawText   String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+enum WhatsDirection {
+  INBOUND
+  OUTBOUND
+}
+
+model WhatsappMessage {
+  id         String        @id @default(cuid())
+  customer   Customer      @relation(fields: [customerId], references: [id])
+  customerId String
+  direction  WhatsDirection
+  text       String
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+}
+
+model ExportReport {
+  id        String     @id @default(cuid())
+  type      ReportType
+  runAt     DateTime   @default(now())
+  path      String
+  checksum  String?
+  createdAt DateTime   @default(now())
+}
+
